@@ -26,6 +26,22 @@ node integrations/beyin/beyin-bridge.mjs            # live
 node integrations/beyin/beyin-bridge.mjs --dry      # print, write nothing
 ```
 
+### Start at logon (Windows)
+
+`supervise.ps1` keeps exactly one live bridge running while wmux is open
+(checks every 30 s; a mutex keeps a single supervisor). Register it once:
+
+```powershell
+$ps1 = "$PWD\integrations\beyin\supervise.ps1"
+$a = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ps1`""
+$t = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName "wmux beyin-bridge" -Action $a -Trigger $t -Settings $s
+```
+
+Output goes to `~/.wmux/beyin-bridge.log`. Remove with
+`Unregister-ScheduledTask -TaskName "wmux beyin-bridge"`.
+
 On first run wmux shows an approval prompt for `mehmetos.beyin-bridge`; approve
 it once. A denial is sticky: edit `~/.wmux/plugin-trust.json` to retry.
 
