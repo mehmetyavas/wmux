@@ -15,6 +15,9 @@ files a beyin receipt for agents that have no beyin hook of their own.
 - Only turns with `decision: "emit"` and `kind` `agent.stop` or
   `agent.stop_failure` are logged. The bridge starts at the current event
   watermark, so it does not replay old turns.
+- **One line per turn:** detector (screen-read) stops are held 30 s per PTY.
+  A hook stop from the same PTY replaces them; otherwise only the last one is
+  written.
 
 ## Run
 

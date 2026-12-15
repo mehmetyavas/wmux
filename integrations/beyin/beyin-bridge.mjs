@@ -29,6 +29,10 @@ const RATIONALE = 'Logs finished agent turns (agent, workspace, cwd, last messag
 const HARNESS = { codex: 'codex', agy: 'antigravity', opencode: 'opencode', omp: 'omp', hermes: 'hermes' };
 const KINDS = new Set(['agent.stop', 'agent.stop_failure']);
 const WS_REFRESH_MS = 30_000;
+// Detector (screen-read) stops can fire several times per turn and also fire
+// just before the agent's own hook stop. Hold them per PTY; a hook stop for the
+// same PTY replaces them, otherwise the last one is written after this window.
+const DETECTOR_HOLD_MS = 30_000;
 
 function parseArgs(argv) {
   const a = {
@@ -96,6 +100,7 @@ class Bridge {
     this.args = args;
     this.ws = new Map(); // workspaceId -> { name, cwd, branch, cursor, bootId }
     this.lastWsRefresh = 0;
+    this.held = new Map(); // ptyId -> timer for a held detector stop
   }
 
   dayFile(d) {
@@ -142,6 +147,17 @@ class Bridge {
 
   handle(ev, st) {
     if (ev.type !== 'agent.lifecycle' || ev.decision !== 'emit' || !KINDS.has(ev.kind) || !ev.agent) return;
+    const key = ev.ptyId ?? `${ev.workspaceId}:${ev.agent}`;
+    clearTimeout(this.held.get(key));
+    this.held.delete(key);
+    if (ev.source === 'hook') return this.write(ev, st);
+    this.held.set(key, setTimeout(() => {
+      this.held.delete(key);
+      this.write(ev, st);
+    }, DETECTOR_HOLD_MS));
+  }
+
+  write(ev, st) {
     const d = new Date(ev.ts ?? Date.now());
     const failed = ev.kind === 'agent.stop_failure';
     const status = failed ? '❌ hata ile bitti' : ev.lastMessage?.endsWithQuestion ? '❓ soru soruyor' : '✅ bitti';
