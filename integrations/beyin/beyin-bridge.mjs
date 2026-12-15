@@ -101,6 +101,7 @@ class Bridge {
     this.ws = new Map(); // workspaceId -> { name, cwd, branch, cursor, bootId }
     this.lastWsRefresh = 0;
     this.held = new Map(); // ptyId -> timer for a held detector stop
+    this.hooked = new Set(); // ptyIds that have sent a hook stop; their detector stops are ignored
   }
 
   dayFile(d) {
@@ -150,7 +151,13 @@ class Bridge {
     const key = ev.ptyId ?? `${ev.workspaceId}:${ev.agent}`;
     clearTimeout(this.held.get(key));
     this.held.delete(key);
-    if (ev.source === 'hook') return this.write(ev, st);
+    if (ev.source === 'hook') {
+      this.hooked.add(key);
+      return this.write(ev, st);
+    }
+    // A detector stop can fire mid-turn, long before the hook stop. Once a PTY
+    // has proven it reports through hooks, trust only those.
+    if (this.hooked.has(key)) return;
     this.held.set(key, setTimeout(() => {
       this.held.delete(key);
       this.write(ev, st);

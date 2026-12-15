@@ -17,7 +17,7 @@ files a beyin receipt for agents that have no beyin hook of their own.
   watermark, so it does not replay old turns.
 - **One line per turn:** detector (screen-read) stops are held 30 s per PTY.
   A hook stop from the same PTY replaces them; otherwise only the last one is
-  written.
+  written. After a PTY's first hook stop, its detector stops are ignored.
 
 ## Run
 
